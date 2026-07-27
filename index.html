@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>NexLine Dash – Full Audio Sim</title>
+<style>
+  body { font-family: system-ui; background:#020617; color:#e5e7eb; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; }
+  .dash { background:#0b1120; padding:20px; border-radius:16px; width:780px; border:1px solid #1f2937; box-shadow:0 20px 40px rgba(0,0,0,0.6); }
+  h1 { margin:0 0 12px 0; color:#38bdf8; }
+  select { width:100%; padding:8px; border-radius:8px; background:#020617; color:#e5e7eb; border:1px solid #1f2937; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:2fr 1.5fr; gap:16px; }
+  .primary { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .card { background:#020617; border-radius:10px; padding:10px; border:1px solid #1f2937; }
+  .label { font-size:11px; color:#9ca3af; text-transform:uppercase; margin-bottom:4px; }
+  .value { font-size:22px; font-weight:600; }
+  .unit { font-size:11px; color:#9ca3af; margin-left:4px; }
+  .bar { height:10px; background:#111827; border-radius:999px; overflow:hidden; margin-top:6px; }
+  .rpm-fill { background:linear-gradient(90deg,#22c55e,#facc15,#ef4444); height:100%; }
+  .nose-fill { background:#38bdf8; height:100%; }
+  .hp-fill { background:#f97316; height:100%; }
+  .mode-buttons { display:flex; gap:6px; flex-wrap:wrap; }
+  .mode-btn { flex:1; padding:6px; border-radius:999px; background:#020617; border:1px solid #1f2937; color:#e5e7eb; cursor:pointer; font-size:11px; }
+  .mode-btn.active { background:#38bdf8; color:#0b1120; border-color:#0ea5e9; }
+  .footer { margin-top:10px; display:flex; justify-content:space-between; font-size:11px; color:#9ca3af; }
+  .key { background:#111827; border:1px solid #1f2937; padding:2px 6px; border-radius:4px; font-size:10px; }
+</style>
+</head>
+<body>
+
+<!-- Audio pack -->
+<audio id="startupBeep">
+  <!-- Sea-Doo style double beep (placeholder tone) -->
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<audio id="idleRumble" loop>
+  <!-- Medium idle rumble (low hum placeholder) -->
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<audio id="jetWhine" loop>
+  <!-- TurboJet whistle + whine (placeholder tone) -->
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<audio id="trimActuator">
+  <!-- Aggressive actuator buzz (placeholder) -->
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<div class="dash">
+  <h1>NexLine™ Digital Cockpit</h1>
+
+  <label class="label">Select Model</label>
+  <select id="modelSelect">
+    <option value="JetWavePlus">JetWave Plus – HydroJet 110</option>
+    <option value="S180Sport">S180 Sport – HydroJet 145</option>
+    <option value="S220RS">S220R RS – HydroJet 215</option>
+    <option value="S260XApex">S260X Apex – TurboJet 280</option>
+    <option value="S300RHyper">S300R HyperWave – SuperJet 320</option>
+    <option value="EDriveUltra">E‑Drive Ultra – DualJet EV 135</option>
+  </select>
+
+  <div class="grid">
+    <div class="primary">
+      <div class="card">
+        <div class="label">Speed</div>
+        <div class="value"><span id="speed">0</span><span class="unit">km/h</span></div>
+      </div>
+
+      <div class="card">
+        <div class="label">RPM</div>
+        <div class="value"><span id="rpm">0</span><span class="unit">RPM</span></div>
+        <div class="bar"><div id="rpmFill" class="rpm-fill"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Engine Hours</div>
+        <div class="value"><span id="hours">0.0</span><span class="unit">h</span></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <div class="label">Drive Mode</div>
+        <div class="value" id="driveMode">Comfort</div>
+        <div class="mode-buttons">
+          <button class="mode-btn active" data-mode="Comfort">Comfort</button>
+          <button class="mode-btn" data-mode="Sport">Sport</button>
+          <button class="mode-btn" data-mode="Touring">Touring</button>
+          <button class="mode-btn" data-mode="Eco">Eco</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label">Nose Trim</div>
+        <div class="value"><span id="nose">0</span><span class="unit">%</span></div>
+        <div class="bar"><div id="noseFill" class="nose-fill"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Horsepower Output</div>
+        <div class="value"><span id="hp">0</span><span class="unit">hp</span></div>
+        <div class="bar"><div id="hpFill" class="hp-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div>
+      Controls:
+      <span class="key">E</span> start engine
+      <span class="key">W</span>/<span class="key">S</span> throttle
+      <span class="key">A</span>/<span class="key">D</span> trim
+    </div>
+    <div>Click page once, then use keys</div>
+  </div>
+</div>
+
+<script>
+const models = {
+  JetWavePlus:   { maxSpeed:70,  maxHp:110, maxRpm:8200 },
+  S180Sport:     { maxSpeed:80,  maxHp:145, maxRpm:8600 },
+  S220RS:        { maxSpeed:95,  maxHp:215, maxRpm:9000 },
+  S260XApex:     { maxSpeed:110, maxHp:280, maxRpm:9500 },
+  S300RHyper:    { maxSpeed:120, maxHp:320, maxRpm:9800 },
+  EDriveUltra:   { maxSpeed:85,  maxHp:135, maxRpm:6000 }
+};
+
+let throttle=0, speed=0, rpm=0, hours=0, nose=0, hp=0;
+let mode="Comfort";
+let engineOn=false;
+let currentModel=models.JetWavePlus;
+
+const speedEl=document.getElementById("speed");
+const rpmEl=document.getElementById("rpm");
+const hoursEl=document.getElementById("hours");
+const noseEl=document.getElementById("nose");
+const hpEl=document.getElementById("hp");
+const rpmFillEl=document.getElementById("rpmFill");
+const noseFillEl=document.getElementById("noseFill");
+const hpFillEl=document.getElementById("hpFill");
+const driveModeEl=document.getElementById("driveMode");
+
+const startupBeep=document.getElementById("startupBeep");
+const idleRumble=document.getElementById("idleRumble");
+const jetWhine=document.getElementById("jetWhine");
+const trimActuator=document.getElementById("trimActuator");
+
+document.getElementById("modelSelect").addEventListener("change", e=>{
+  currentModel=models[e.target.value];
+});
+
+document.querySelectorAll(".mode-btn").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll(".mode-btn").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    mode=btn.dataset.mode;
+    driveModeEl.textContent=mode;
+  });
+});
+
+const keys={w:false,s:false,a:false,d:false};
+window.addEventListener("keydown",e=>{
+  if(e.key==="w") keys.w=true;
+  if(e.key==="s") keys.s=true;
+  if(e.key==="a") {
+    keys.a=true;
+    trimActuator.currentTime=0;
+    trimActuator.play();
+  }
+  if(e.key==="d") {
+    keys.d=true;
+    trimActuator.currentTime=0;
+    trimActuator.play();
+  }
+
+  if(e.key==="e" || e.key==="E"){
+    engineOn=!engineOn;
+
+    startupBeep.currentTime=0;
+    startupBeep.play();
+
+    if(engineOn){
+      idleRumble.volume=0.5;
+      idleRumble.currentTime=0;
+      idleRumble.play();
+
+      jetWhine.volume=0.0;
+      jetWhine.currentTime=0;
+      jetWhine.play();
+
+      // RPM sweep on startup
+      rpm=3000;
+    } else {
+      idleRumble.pause();
+      jetWhine.pause();
+      throttle=0; speed=0; rpm=0; hp=0;
+    }
+  }
+});
+window.addEventListener("keyup",e=>{
+  if(e.key==="w") keys.w=false;
+  if(e.key==="s") keys.s=false;
+  if(e.key==="a") keys.a=false;
+  if(e.key==="d") keys.d=false;
+});
+
+const modeResponse={Comfort:0.7, Sport:1.0, Touring:0.85, Eco:0.6};
+
+let last=performance.now();
+function loop(now){
+  const dt=(now-last)/1000;
+  last=now;
+
+  if(engineOn){
+    const response=modeResponse[mode];
+
+    if(keys.w) throttle+=30*response*dt;
+    if(keys.s) throttle-=30*response*dt;
+    throttle=Math.max(0,Math.min(100,throttle));
+
+    if(keys.a) nose-=40*dt;
+    if(keys.d) nose+=40*dt;
+    nose=Math.max(0,Math.min(100,nose));
+
+    const targetSpeed=(throttle/100)*currentModel.maxSpeed;
+    speed+= (targetSpeed-speed)*0.2;
+
+    const targetRpm=1500+(speed/currentModel.maxSpeed)*(currentModel.maxRpm-1500);
+    rpm+= (targetRpm-rpm)*0.3;
+
+    hp=(throttle/100)*currentModel.maxHp;
+
+    if(throttle>0) hours+=dt/3600;
+
+    // Jet whine volume scales with RPM
+    const rpmRatio=rpm/currentModel.maxRpm;
+    jetWhine.volume=Math.max(0,Math.min(1,rpmRatio));
+  }
+
+  speedEl.textContent=speed.toFixed(0);
+  rpmEl.textContent=rpm.toFixed(0);
+  hoursEl.textContent=hours.toFixed(1);
+  noseEl.textContent=nose.toFixed(0);
+  hpEl.textContent=hp.toFixed(0);
+
+  rpmFillEl.style.width=(rpm/currentModel.maxRpm*100)+"%";
+  noseFillEl.style.width=nose+"%";
+  hpFillEl.style.width=(hp/currentModel.maxHp*100)+"%";
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
